@@ -293,9 +293,15 @@ class GeminiProvider:
         from google import genai
         from google.genai import types
 
+        # Gemini's free tier allows only a few requests per minute, and a 429 asks the
+        # caller to wait about 25 seconds. Unlike the OpenAI and Anthropic SDKs, this SDK
+        # does not wait as long as the server asks, so back off for long enough:
+        # 2 + 4 + 8 + 16 = 30 seconds over four retries, then give up.
         options = types.HttpOptions(
             timeout=TIMEOUT_SECONDS * 1000,  # milliseconds
-            retry_options=types.HttpRetryOptions(attempts=MAX_RETRIES + 1),
+            retry_options=types.HttpRetryOptions(
+                attempts=5, initial_delay=2.0, max_delay=16.0, exp_base=2.0
+            ),
         )
         return cls(genai.Client(api_key=api_key, http_options=options), model, effort)
 

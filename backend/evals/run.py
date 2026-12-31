@@ -25,7 +25,9 @@ CASES = Path(__file__).with_name("cases.json")
 
 
 def check(expect: dict, reply: str, everything: str, db) -> list[str]:
-    """`contains` looks at all replies; each item may offer alternatives with `|`."""
+    """`contains` looks at all replies; each item may offer alternatives with `|`.
+    Patterns are regular expressions, so a dollar sign is written \\$ in cases.json
+    (a bare $ means "end of text" and would never match)."""
     problems = []
     for pattern in expect.get("contains", []):
         if not re.search(pattern, everything, re.I):
