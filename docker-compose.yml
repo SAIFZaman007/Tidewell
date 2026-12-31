@@ -1,0 +1,65 @@
+# Whole project with one command:  docker compose up --build
+#   Site       http://localhost:3000
+#   Dashboard  http://localhost:3001   (demo login in README.md)
+#   API docs   http://localhost:8000/docs
+# Values come from a .env file next to this one (see .env.example). All are optional;
+# without an AI key (Anthropic, OpenAI or Gemini) the chat hands every question to the office.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tidewell
+      POSTGRES_PASSWORD: tidewell
+      POSTGRES_DB: tidewell
+    ports:
+      - "127.0.0.1:5432:5432" # for local development and evals only
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tidewell"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://tidewell:tidewell@db:5432/tidewell
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      COOKIE_SECURE: "false" # plain HTTP on localhost
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: ./dashboard
+      args:
+        API_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:

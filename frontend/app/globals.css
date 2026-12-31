@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Brand palette. brand-dark is a deeper teal so white button text stays readable. */
+@theme {
+  --color-brand: #008b9e;
+  --color-brand-dark: #006f7e;
+  --color-navy: #0b243a;
+  --color-aqua: #19c2d8;
+  --color-mist: #c9d4dc;
+}
+
+body {
+  @apply bg-slate-50 text-navy antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-aqua;
+}
+
+html {
+  scroll-behavior: smooth;
+}

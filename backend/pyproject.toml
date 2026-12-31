@@ -1,0 +1,36 @@
+[project]
+name = "tidewell-backend"
+version = "1.0.0"
+description = "AI support agent API for Tidewell Appliance Repair"
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=2.25.0",
+    "fastapi>=0.170.4",
+    "google-genai>=3.12.0",
+    "openai>=3.76.1",
+    "psycopg[binary]>=3.3.11",
+    "pwdlib[argon2]>=0.4.2",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "sqlalchemy>=2.1.10",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# FastAPI declares dependencies as argument defaults.
+ignore = ["B008"]
