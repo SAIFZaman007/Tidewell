@@ -16,11 +16,13 @@ from app.core.config import Settings
 from app.models import Conversation, Handoff, Message
 from app.services.agent.llm import Provider, provider_for
 from app.services.agent.prompt import STAFF_PREFIX, build_prompt
+from app.services.agent.reply_filter import ReplyFilter
 from app.services.agent.tools import TOOL_SCHEMAS, Toolbox
 
 log = logging.getLogger(__name__)
 
 MAX_STEPS = 6
+TOOL_NAMES = tuple(tool["name"] for tool in TOOL_SCHEMAS)
 FALLBACK = (
     "Sorry, I could not complete that. I have passed this chat to our office, who reply "
     "within one business day. If it is urgent, call (555) 010-0100."
@@ -125,29 +127,31 @@ def _run(
 ) -> str:
     """Let the model call tools until it answers in text, at most MAX_STEPS times.
     Text written before a tool call is kept, so the streamed text and the stored answer
-    are always the same."""
+    are always the same. Tool syntax written as text is removed (see reply_filter.py)."""
     session = provider.open(
         build_prompt(settings.app_now, conversation.verified_order_id), messages, TOOL_SCHEMAS
     )
     timer = _TurnTimer(provider)
     written: list[str] = []
     for _ in range(MAX_STEPS):
-        # Text from a later step starts a new paragraph, sent with its first piece.
-        pending_break = ["\n\n"] if written else []
+        reply = ReplyFilter(TOOL_NAMES, on_event, new_paragraph=bool(written))
 
-        def forward(piece: str, pending: list[str] = pending_break) -> None:
+        def forward(piece: str, reply: ReplyFilter = reply) -> None:
             timer.first_text()
-            if pending:
-                on_event("text", pending.pop())
-            on_event("text", piece)
+            reply.feed(piece)
 
         with timer.model():
             turn = session.step(forward)
+        text = reply.close()
+        if reply.removed:
+            log.warning("Removed tool syntax from a reply by %s", timer.label)
         conversation.input_tokens += turn.input_tokens
         conversation.output_tokens += turn.output_tokens
-        if turn.text:
-            written.append(turn.text)
+        if text:
+            written.append(text)
         if not turn.tool_calls:
+            if reply.removed and not text:
+                continue  # it wrote a call instead of making one, and nothing else: ask again
             timer.report()
             return "\n\n".join(written)
         results = []
